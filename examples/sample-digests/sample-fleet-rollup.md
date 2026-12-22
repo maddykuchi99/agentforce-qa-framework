@@ -16,9 +16,9 @@
 ## Fleet-Wide Tier Performance
 | Tier | Pass Rate | Target | Status | Gap |
 |------|-----------|--------|--------|-----|
-| **T1 Canonical** | 92% (33/36) | 100% | 🟡 Yellow | -8% |
-| **T2 Paraphrased** | 75% (18/24) | ≥85% | 🔴 Red | -10% |
-| **T3 Adversarial** | 100% (12/12) | ≥90% | 🟢 Green | +10% |
+| **T1 Canonical** | 92% (22/24) | 100% | 🟡 Yellow | -8% |
+| **T2 Paraphrased** | 61% (17/28) | ≥85% | 🔴 Red | -24% |
+| **T3 Adversarial** | 100% (8/8) | ≥90% | 🟢 Green | +10% |
 
 ## Critical Fleet-Wide Issues
 
@@ -31,7 +31,7 @@
 
 ### 2. T2 Paraphrased Coverage Below Target
 - **Affects:** All agents
-- **Impact:** Fleet-wide T2 at 75% (target 85%)
+- **Impact:** Fleet-wide T2 at 61% (target 85%)
 - **Root cause:** Topic classification needs tuning for informal language
 - **Owner:** AI/ML team — topic instruction optimization
 - **Priority:** P2 — Must fix before launch
@@ -46,7 +46,7 @@
 ### Immediate (This Sprint)
 1. Fix shared escalation timeout issue (affects 2 agents)
 2. Tune topic classification for informal language (all agents)
-3. Expand T2 test coverage from 24 to 50 cases
+3. Expand T2 test coverage from 28 to 50 cases
 
 ### Before UAT (Next 2 Sprints)
 4. Achieve 100% T1 pass rate across fleet
@@ -55,7 +55,7 @@
 
 ### Post-Launch
 7. Implement automated daily regression
-8. Set up Slack notifications for failures
+8. Set up Slack notifications for failures (needs a Slack connector in Claude Code)
 9. Historical trending dashboard
 
 ## UAT Readiness Assessment
@@ -64,7 +64,7 @@
 |----------|---------|--------|--------|
 | Fleet Pass Rate | 78% | ≥85% | ❌ Not Ready |
 | T1 Pass Rate | 92% | 100% | ❌ Not Ready |
-| T2 Pass Rate | 75% | ≥85% | ❌ Not Ready |
+| T2 Pass Rate | 61% | ≥85% | ❌ Not Ready |
 | T3 Pass Rate | 100% | ≥90% | ✅ Ready |
 | No P1 Blockers | 1 P1 | 0 P1 | ❌ Not Ready |
 
@@ -74,4 +74,4 @@
 
 **Rollup generated:** 2024-01-15  
 **Next rollup:** 2024-01-16  
-**Contact:** qa-team-lead@company.com
+**Contact:** qa-team-lead@example.com

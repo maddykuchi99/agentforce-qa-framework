@@ -37,7 +37,7 @@ GitHub will show you similar commands after creating the repo.
 
 ```bash
 # Navigate to the framework directory
-cd /Users/mkuchimanchi/Documents/agentforce-qa-framework
+cd agentforce-qa-framework
 
 # Add your GitHub repo as remote
 # REPLACE maddykuchi99 with your actual GitHub username!
@@ -84,7 +84,7 @@ Now that your repo is live, update the USERNAME placeholders:
 ```bash
 # Replace maddykuchi99 with your actual username in all docs
 # Run this in Terminal:
-cd /Users/mkuchimanchi/Documents/agentforce-qa-framework
+cd agentforce-qa-framework
 
 # Replace placeholders (Mac)
 find . -type f -name "*.md" -exec sed -i '' 's/maddykuchi99/your-actual-username/g' {} +

@@ -1,53 +1,61 @@
 # Agentforce Agents Registry
 # ---------------------------
-# Lives at: <repo-root>/.claude/agents-registry.yml
+# Copy this file to: <repo-root>/.claude/agents-registry.yml
+# (the real file is gitignored — keep org aliases and client names out of git)
 #
-# This file is read by the qa-test-agent and qa-fleet-rollup subagents.
+# Read by test-set-builder, ac-test-builder, qa-test-agent and qa-fleet-rollup.
 # Each entry under `agents:` defines one Agentforce agent that QA will test.
-# Add a new agent here when the team builds it; remove when retired.
+# Add a new agent here when the team builds it; remove it when retired.
 
 # Shared defaults — applied to every agent unless overridden on its entry
 defaults:
   strategy_doc_path: docs/Agentforce_Testing_Strategy.md
-  tier_convention: suffix          # 'suffix' | 'tag' | 'custom'
+  tier_convention: suffix          # 'suffix' | 'custom'
   fleet_digest_path: qa-digests/fleet
-  fleet_notification: "#qa-leadership"   # channel for fleet rollup notifications; set to 'none' to disable
+  # Slack channel for fleet rollup posts, e.g. "#qa-leadership".
+  # Only works when a Slack connector is set up in Claude Code; otherwise use 'none'.
+  fleet_notification: none
 
 # Per-agent definitions
 agents:
 
-  acc-email-agent:
-    label: ACC Email Agent
-    sf_alias: qa-sandbox             # Update to your actual Salesforce CLI org alias
-    sf_agent_api_name: ACC_Email_Agent
-    # GenAiPlannerBundle metadata file — topics are embedded inside this file
-    bundle_metadata_path: force-app/main/default/genAiPlannerBundles/ACC_Email_Agent.genAiPlannerBundle-meta.xml
-    digest_path: qa-digests/acc-email-agent
-    notification: "#email-agent-qa"
-    owner: customer-service-team
+  my-service-agent:
+    label: My Service Agent
+    sf_alias: my-org-alias                 # Salesforce CLI org alias (see `sf org list`)
+    sf_agent_api_name: My_Service_Agent    # agent API name (BotDefinition DeveloperName)
+    sf_agent_version: v1                   # agent version the tests run against
+    test_prefix: My_Service_Agent_QA       # tests are named <test_prefix>_canonical, _paraphrased, _edge
+    # Published GenAiPlannerBundle — topics and actions are read from this file.
+    # Retrieve it with: sf project retrieve start --metadata "GenAiPlannerBundle:My_Service_Agent_v1"
+    # (also works for Agent Script agents — Salesforce generates this bundle when you publish)
+    bundle_metadata_path: force-app/main/default/genAiPlannerBundles/My_Service_Agent_v1/My_Service_Agent_v1.genAiPlannerBundle
+    digest_path: qa-digests/my-service-agent
+    notification: none                     # Slack channel (e.g. "#my-agent-qa") or 'none'
+    owner: my-team
     schedule: daily
-    jira_csv_path: jira-exports/Email Stories.csv
-    # Testable topics extracted from the bundle (system topics like topic_selector excluded)
+    jira_csv_path: jira-exports/my-project-stories.csv   # optional — used by ac-test-builder
+    # Testable topics from the bundle (system topics like topic_selector excluded)
     topics:
       - name: order_status
         label: Order Status
-        action: send_order_status_reply    # Apex: ACC_EmailOrderStatusResponse
+        action: get_order_status
         can_escalate: false
       - name: general_inquiry
         label: General Inquiry
         action: none
         can_escalate: false
 
-  # Add additional agents below following the same shape.
-  # Example (update bundle_metadata_path and topics to match the agent's XML):
+  # Add more agents below following the same shape, for example:
   #
-  # acc-chat-agent:
-  #   label: ACC Chat Agent
-  #   sf_alias: qa-sandbox
-  #   sf_agent_api_name: ACC_Chat_Agent
-  #   bundle_metadata_path: force-app/main/default/genAiPlannerBundles/ACC_Chat_Agent.genAiPlannerBundle-meta.xml
-  #   digest_path: qa-digests/acc-chat-agent
-  #   notification: "#chat-agent-qa"
+  # my-chat-agent:
+  #   label: My Chat Agent
+  #   sf_alias: my-org-alias
+  #   sf_agent_api_name: My_Chat_Agent
+  #   sf_agent_version: v1
+  #   test_prefix: My_Chat_Agent_QA
+  #   bundle_metadata_path: force-app/main/default/genAiPlannerBundles/My_Chat_Agent_v1/My_Chat_Agent_v1.genAiPlannerBundle
+  #   digest_path: qa-digests/my-chat-agent
+  #   notification: none
   #   owner: support-team
   #   schedule: daily
   #   topics:

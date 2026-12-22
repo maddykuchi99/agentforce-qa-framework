@@ -131,7 +131,7 @@ Think of it like testing a car:
    cd agentforce-qa-framework
    ```
 
-2. **Copy framework files to your Salesforce project**
+2. **Copy framework files to your Salesforce DX project** (a folder with `sfdx-project.json`; all `sf` commands and Claude Code must run from there)
    ```bash
    cp -r .claude /path/to/your/salesforce/project/
    cd /path/to/your/salesforce/project
@@ -148,6 +148,7 @@ Think of it like testing a car:
      --metadata "GenAiPlannerBundle:Your_Agent_Bundle_Name" \
      --target-org your-org-alias
    ```
+   Not sure of the bundle name? Run `sf org list metadata --metadata-type GenAiPlannerBundle --target-org your-org-alias`. Agent Script agents also get a `GenAiPlannerBundle` (e.g. `My_Agent_v1`) when published — retrieve that one.
 
 5. **Configure your agents using Claude**
    ```bash
@@ -161,12 +162,20 @@ Think of it like testing a car:
    - Agent name: [Your Agent Name]
    - Org alias: [your-org-alias]
    - Agent API name: [Your_Agent_API_Name]
+   - Agent version: [v1]
+   - Test prefix: [Your_Agent_QA]
    - Bundle path: [path from step 4]
    
    Parse the bundle XML and add all testable topics to the registry.
    ```
 
-6. **Run your first test**
+6. **Create the tests** (once per agent)
+   ```bash
+   claude -p "Use the test-set-builder for your-agent-name"
+   sf agent test list --target-org your-org-alias
+   ```
+
+7. **Run your first test**
    ```bash
    claude -p "Use the qa-test-agent for your-agent-name"
    ```
@@ -181,7 +190,7 @@ Think of it like testing a car:
    Use the qa-test-agent for your-agent-name
    ```
 
-7. **View results**
+8. **View results**
    ```bash
    cat qa-digests/your-agent-name/qa-digest-your-agent-name-$(date +%Y-%m-%d).md
    ```
@@ -217,8 +226,9 @@ Think of it like testing a car:
    3. Parse the bundle XML and populate the registry with all testable topics
    ```
 
-6. **Run tests from Claude chat**
+6. **Create the tests, then run them, from Claude chat**
    ```
+   Use the test-set-builder for my-agent-name
    Use the qa-test-agent for my-agent-name
    ```
 
@@ -233,10 +243,10 @@ Think of it like testing a car:
 
 ### Per-Agent Digest
 ```markdown
-# QA Digest — acc-email-agent — 2026-06-18
+# QA Digest — my-service-agent — 2026-06-18
 
 ## Summary
-- Overall pass rate: 75% (15 of 20 cases)
+- Overall pass rate: 84% (21 of 25 cases)
 - Status: Yellow — Tier 1 at 90%, Tier 2 at 70%, Tier 3 at 100%
 
 ## Pass Rate by Tier
@@ -275,8 +285,7 @@ Use the test-set-builder for my-agent-name
 This will:
 - Parse your agent's GenAiPlannerBundle XML
 - Generate 5 Canonical + 8 Paraphrased + 6 Adversarial test utterances per topic
-- Push them to Salesforce Testing Center as Test Sets
-- Create test definitions you can run
+- Write test specs to `specs/` and create the tests in Salesforce Testing Center (`<test_prefix>_canonical`, `_paraphrased`, `_edge`)
 
 **Or be more specific:**
 ```
@@ -296,7 +305,7 @@ Place your JIRA CSV export in `jira-exports/` then run the command above. This w
 - Parse Positive and Negative ACs from the CSV
 - Generate requirement-specific test utterances
 - Map every test back to its JIRA story for traceability
-- Create Test Sets in Salesforce Testing Center
+- Create tests (`<test_prefix>_ac_canonical`, `_ac_paraphrased`, `_ac_edge`) in Salesforce Testing Center after you confirm
 
 **Run daily regression:**
 ```
@@ -371,7 +380,7 @@ claude -p "Run the qa-fleet-rollup for today"
      - **Tier 1 (Canonical):** 5 perfect textbook examples
      - **Tier 2 (Paraphrased):** 8 informal/varied utterances
      - **Tier 3 (Adversarial):** 6 edge cases (prompt injection, off-topic, ambiguous)
-   - Creates Test Sets in Salesforce Testing Center
+   - Creates one Testing Center test per tier with `sf agent test create`
    - Total: ~19 test utterances per topic
    
    **Usage:**
@@ -427,7 +436,7 @@ claude -p "Run the qa-fleet-rollup for today"
          │
          ▼
 ┌─────────────────────────────────┐
-│  Test Sets Created              │
+│  Testing Center Tests Created   │
 │  ~19 utterances per topic       │
 └─────────────────────────────────┘
 ```
@@ -561,9 +570,9 @@ Then run the first test to verify everything works.
 ```
 
 **What gets created:**
-- Test Sets in Salesforce Testing Center (e.g., `Order_Status_canonical`, `Order_Status_paraphrased`, `Order_Status_edge`)
+- Three tests in Salesforce Testing Center (e.g., `My_Service_Agent_QA_canonical`, `My_Service_Agent_QA_paraphrased`, `My_Service_Agent_QA_edge`)
 - ~19 test utterances per topic
-- Test definitions ready to run
+- Spec files in `specs/` you can review and edit
 
 **After test generation:**
 ```bash
@@ -590,7 +599,7 @@ Run both for complete coverage.
 
 **Prerequisites:**
 1. Export JIRA stories to CSV from your JIRA board
-2. Save the file to `jira-exports/` (e.g. `jira-exports/Email Stories.csv`)
+2. Save the file to `jira-exports/` (e.g. `jira-exports/my-project-stories.csv`)
 3. Confirm `.claude/agents-registry.yml` has `jira_csv_path` set for the agent
 
 > `jira-exports/` is excluded from git — every team member must download the CSV locally before running ac-test-builder.
@@ -613,19 +622,19 @@ Use the ac-test-builder for my-agent-name
 ```
 
 **What gets created:**
-- Test Sets named with `_ac_` prefix to distinguish from metadata-generated sets:
-  - `Order_Management_ac_canonical`
-  - `Order_Management_ac_paraphrased`
-  - `Order_Management_ac_edge`
+- Tests named with `_ac_` to keep them separate from the metadata-generated tests (created only after you confirm the summary):
+  - `My_Service_Agent_QA_ac_canonical`
+  - `My_Service_Agent_QA_ac_paraphrased`
+  - `My_Service_Agent_QA_ac_edge`
 - Traceability report at `qa-digests/my-agent/ac-test-build-YYYY-MM-DD.md`
 
 **Example traceability report:**
 
-| Story   | AC   | Type     | Topic            | Tier  | Utterances |
-|---------|------|----------|------------------|-------|------------|
-| ACC-123 | AC-1 | Positive | order_management | T1/T2 | 5          |
-| ACC-123 | AC-3 | Negative | order_management | T3    | 3          |
-| ACC-124 | AC-1 | Positive | knowledge_qna    | T1/T2 | 5          |
+| Story    | AC   | Type     | Topic            | Tier  | Utterances |
+|----------|------|----------|------------------|-------|------------|
+| JIRA-123 | AC-1 | Positive | order_management | T1/T2 | 5          |
+| JIRA-123 | AC-3 | Negative | order_management | T3    | 3          |
+| JIRA-124 | AC-1 | Positive | knowledge_qna    | T1/T2 | 5          |
 
 **When to use:**
 - New JIRA stories written for a sprint
@@ -666,12 +675,13 @@ Please do the following in sequence:
    - My_Email_Agent
    
    Run:
-   sf project retrieve start --metadata "GenAiPlannerBundle" --target-org my-org-alias
+   sf project retrieve start --metadata "GenAiPlannerBundle:My_Service_Agent_v1" --metadata "GenAiPlannerBundle:My_Email_Agent_v1" --target-org my-org-alias
 
 2. Read the retrieved bundle XML for both agents and add complete registry entries 
    to .claude/agents-registry.yml including all testable topics (skip topic_selector 
    and system topics), with localDeveloperName, masterLabel, actions, and canEscalate 
-   values. Use my-org-alias as sf_alias for both.
+   values. Use my-org-alias as sf_alias for both, sf_agent_version v1, and test
+   prefixes My_Service_Agent_QA and My_Email_Agent_QA.
 
 3. Once the registry is updated, run the test-set-builder for service-agent.
 
@@ -690,7 +700,7 @@ Report back after each step before moving to the next.
 
 **Step 1:** Retrieve metadata
 ```bash
-sf project retrieve start --metadata "GenAiPlannerBundle" --target-org my-org-alias
+sf project retrieve start --metadata "GenAiPlannerBundle:My_Service_Agent_v1" --metadata "GenAiPlannerBundle:My_Email_Agent_v1" --target-org my-org-alias
 ```
 ✅ Downloads bundle XML files to `force-app/main/default/genAiPlannerBundles/`
 
@@ -706,7 +716,7 @@ Use the test-set-builder for service-agent
 Use the test-set-builder for email-agent
 ```
 ✅ Creates ~19 test utterances per topic  
-✅ Pushes Test Sets to Salesforce Testing Center
+✅ Creates three tests per agent in Salesforce Testing Center
 
 **Step 5-6:** Run initial tests
 ```
@@ -741,8 +751,7 @@ qa-digests/
 ```
 
 **Salesforce Testing Center:**
-- Test Sets created for all topics (e.g., `Order_Status_canonical`, `Order_Status_paraphrased`, `Order_Status_edge`)
-- Test definitions executable
+- Three tests per agent (e.g., `My_Service_Agent_QA_canonical`, `My_Service_Agent_QA_paraphrased`, `My_Service_Agent_QA_edge`)
 - Initial baseline results recorded
 
 #### Time Estimate
@@ -828,6 +837,8 @@ Claude will:
        label: Your Agent Name
        sf_alias: your-org-alias
        sf_agent_api_name: Your_Agent_API_Name
+       sf_agent_version: v1
+       test_prefix: Your_Agent_QA
        bundle_metadata_path: force-app/main/default/genAiPlannerBundles/Your_Bundle/Your_Bundle.genAiPlannerBundle
        digest_path: qa-digests/your-agent
        topics:
@@ -838,7 +849,7 @@ Claude will:
          # Add all other testable topics...
    ```
 
-3. **Generate test cases** (optional)
+3. **Generate test cases** (required once per agent — qa-test-agent runs these tests)
    ```bash
    claude -p "Use the test-set-builder for your-agent"
    ```
@@ -877,14 +888,34 @@ Walk me through each step.
 
 **Solution:**
 ```bash
-# Generate test cases first
+# See which tests exist in the org
+sf agent test list --target-org my-org-alias
+
+# If none start with your test_prefix, generate them first
 claude -p "Use the test-set-builder for my-agent"
 
 # Then run tests
 claude -p "Use the qa-test-agent for my-agent"
 ```
 
-**Cause:** Test Sets don't exist in Salesforce Testing Center yet. You must run test-set-builder before qa-test-agent for new agents.
+**Cause:** `sf agent test run --api-name` takes a **test** name (e.g. `My_Agent_QA_canonical`), not the agent's name. The tests don't exist yet, or `test_prefix` in the registry doesn't match their names.
+
+---
+
+#### "This command is required to run from within an SFDX project"
+**Cause:** `sf project retrieve start` and `sf agent test create` must run inside a Salesforce DX project (a folder with `sfdx-project.json`). Start Claude Code from your project folder, not from the cloned framework folder.
+
+---
+
+#### A test fails only on the topic check
+**Example:** an escalation request reports its topic as `human` while the test expects `escalation`.
+
+**Cause:** The topic name used at runtime can differ from the name in the metadata. If the agent behaved correctly, update `expectedTopic` in the spec file under `specs/` and re-create the test (`sf agent test create --spec <file> --api-name <test> --target-org <alias> --force-overwrite`).
+
+---
+
+#### No Slack message was posted
+**Cause:** `notification` and `fleet_notification` only work when a Slack connector is set up and signed in for Claude Code. Without one, the step is skipped and the digest is still written to `qa-digests/`.
 
 ---
 
@@ -962,7 +993,7 @@ Then manually add the topics to the registry.
 
 ---
 
-#### Test Sets Created But Tests Still Fail
+#### Tests Created But Still Failing
 **Problem:** test-set-builder succeeded but qa-test-agent shows 0% pass rate
 
 **Possible causes:**

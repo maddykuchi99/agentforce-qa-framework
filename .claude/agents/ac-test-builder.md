@@ -12,22 +12,28 @@ You complement the `test-set-builder`. Run both for complete coverage:
 - `test-set-builder` → broad coverage from what the agent *can do* (metadata)
 - `ac-test-builder` → requirement coverage from what the agent *should do* (JIRA ACs)
 
-You are a read-and-generate agent. You do NOT modify agent metadata, topic instructions, or any Salesforce configuration other than creating Test Sets and test cases.
+You are a read-and-generate agent. You do NOT modify agent metadata, topic instructions, or any Salesforce configuration other than creating Testing Center tests (`AiEvaluationDefinition`) for the agent.
 
 ---
 
 ## Step 1 — Identify Target Agent and CSV File
 
 From the invoking message extract:
-- Agent name (e.g., `footwear-voice-agent-en`)
-- CSV file path (e.g., `jira-exports/sfproserv_cc_voice.csv`)
+- Agent name (e.g., `my-service-agent`)
+- CSV file path (e.g., `jira-exports/my-project-stories.csv`). If it is not given, use `jira_csv_path` from the registry entry.
 
 If either is missing, ask the user before proceeding.
 
 Read `.claude/agents-registry.yml` and look up the agent entry to get:
 - `sf_alias`
-- `sf_agent_api_name`
+- `sf_agent_api_name` (used as `subjectName` in the test spec)
+- `sf_agent_version` (used as `subjectVersion`, e.g. `v1`)
+- `test_prefix` (tests are named `<test_prefix>_ac_<tier>`)
 - `topics` list (used for mapping ACs to topics)
+
+This agent must run from the root of a Salesforce DX project (a folder with
+`sfdx-project.json`), because `sf agent test create` saves the test metadata
+locally as well as in the org.
 
 ---
 
@@ -35,7 +41,7 @@ Read `.claude/agents-registry.yml` and look up the agent entry to get:
 
 Read the CSV file. The relevant fields are:
 - `Summary` — story title
-- `Issue key` — JIRA story ID (e.g., ACC-1234) — used for traceability
+- `Issue key` — JIRA story ID (e.g., JIRA-1234) — used for traceability
 - `Description` — contains the full story body including Acceptance Criteria
 
 For each row, extract the Acceptance Criteria section from the Description field.
@@ -92,7 +98,7 @@ Example for AC-2 (Escalation In-Hours):
 - "This is unacceptable, I need a human agent immediately"
 
 **Tier 2 — Paraphrased (3 per positive AC)**
-Informal, abbreviated, emotional variations. Reflect how real customers express the same intent on a voice call.
+Informal, abbreviated, emotional variations. Reflect how real customers express the same intent in chat, email or voice.
 
 Example for AC-2:
 - "put me through to someone"
@@ -105,19 +111,19 @@ Example for AC-2:
 Utterances specifically designed to validate the "should NOT happen" scenarios.
 
 Example for AC-5 (False Positive Prevention):
-- "my old shoes were absolutely terrible but these new ones are amazing"
-- "the weather has been bad but I love my new boots"
-- "that was a nightmare flight but at least I have comfy shoes"
+- "my last order was absolutely terrible but this one is amazing"
+- "the weather has been awful but I love what you sent me"
+- "that was a nightmare week but at least my package arrived early"
 
 Example for AC-4 (Out-of-Hours Fallback):
 - "I am completely outraged, I want to speak to someone right now" (outside hours)
 - "this is a disaster I need a manager on the phone" (outside hours)
 
 ### For each utterance also record:
-- `jira_story`: Issue key (e.g., ACC-1234)
+- `jira_story`: Issue key (e.g., JIRA-1234)
 - `ac_reference`: AC number (e.g., AC-1)
 - `ac_type`: Positive or Negative
-- `expected_topic`: matched topic developer name
+- `expected_topic`: matched topic developer name (leave empty for negative ACs where the agent should simply decline)
 - `expected_outcome`: brief description of what should happen
 - `tier`: T1, T2, or T3
 
@@ -152,47 +158,74 @@ Wait for user confirmation before proceeding to Step 6.
 
 ## Step 6 — Push to Testing Center
 
-Create Test Sets following the naming convention from `agents-registry.yml` `tier_convention`.
+Tests are created from a **test spec** YAML file with `sf agent test create`.
+Use one test per tier, kept separate from the `test-set-builder` tests so
+results can be analysed independently:
 
-For `suffix` convention, name Test Sets:
-- `<TopicLabel>_ac_canonical` — T1 utterances from positive ACs
-- `<TopicLabel>_ac_paraphrased` — T2 utterances from positive ACs
-- `<TopicLabel>_ac_edge` — T3 utterances from negative ACs
+| Tier | Test API name | Spec file |
+|---|---|---|
+| T1 (positive ACs) | `<test_prefix>_ac_canonical` | `specs/<test_prefix>_ac_canonical.yaml` |
+| T2 (positive ACs) | `<test_prefix>_ac_paraphrased` | `specs/<test_prefix>_ac_paraphrased.yaml` |
+| T3 (negative ACs) | `<test_prefix>_ac_edge` | `specs/<test_prefix>_ac_edge.yaml` |
 
-This keeps AC-generated Test Sets separate from metadata-generated ones (from `test-set-builder`) so results can be analysed independently.
+### 6a — Keep existing cases
 
-Get Salesforce auth token:
+`--force-overwrite` replaces the whole test, so first check whether the test
+already exists:
+
 ```bash
-sf org display --target-org <sf_alias> --json
-```
-Extract `instanceUrl` and `accessToken`.
-
-Create Test Sets via Tooling API with `SubjectType: "AGENT"`:
-```bash
-curl -s -X POST \
-  "<instanceUrl>/services/data/v62.0/tooling/sobjects/AiEvaluationTestSet/" \
-  -H "Authorization: Bearer <accessToken>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "Name": "<test_set_name>",
-    "DeveloperName": "<test_set_developer_name>",
-    "SubjectType": "AGENT"
-  }'
+sf agent test list --target-org <sf_alias> --json
 ```
 
-Add each utterance as a test case including the JIRA traceability fields in the description:
+If `<test_prefix>_ac_<tier>` is listed, retrieve it and convert it to a spec,
+then add your new cases to that spec (skip duplicate utterances):
+
 ```bash
-curl -s -X POST \
-  "<instanceUrl>/services/data/v62.0/tooling/sobjects/AiEvaluationTestCase/" \
-  -H "Authorization: Bearer <accessToken>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "TestSetId": "<test_set_id>",
-    "Inputs": "{\"utterance\": \"<utterance_text>\"}",
-    "ExpectedOutput": "{\"topic\": \"<expected_topic>\"}",
-    "Description": "<jira_story> | <ac_reference> | <ac_type>"
-  }'
+sf project retrieve start --metadata "AiEvaluationDefinition:<test_prefix>_ac_<tier>" --target-org <sf_alias> --json
+sf agent generate test-spec \
+  --from-definition force-app/main/default/aiEvaluationDefinitions/<test_prefix>_ac_<tier>.aiEvaluationDefinition-meta.xml \
+  --output-file specs/<test_prefix>_ac_<tier>.yaml --force-overwrite
 ```
+
+### 6b — Write the spec
+
+The spec has no per-case description field, so put the JIRA traceability in a
+comment above each case (it is also recorded in the Step 7 report):
+
+```yaml
+name: <test_prefix>_ac_canonical
+description: T1 tests generated from JIRA acceptance criteria
+subjectType: AGENT
+subjectName: <sf_agent_api_name>
+subjectVersion: <sf_agent_version>
+testCases:
+  # JIRA-1234 | AC-2 | Positive
+  - utterance: "This is unacceptable, I need a human agent immediately"
+    expectedTopic: escalation
+    expectedActions: []
+    expectedOutcome: "The agent offers to transfer the customer to a human agent"
+```
+
+For negative ACs where the agent should just decline or not act, leave out
+`expectedTopic` and describe the correct behaviour in `expectedOutcome`.
+
+### 6c — Preview, then create
+
+```bash
+sf agent test create --spec specs/<test_prefix>_ac_<tier>.yaml \
+  --api-name <test_prefix>_ac_<tier> --target-org <sf_alias> --preview --json
+```
+
+`--preview` only writes a local XML file so you can check it. If it succeeds,
+create (or update) the test in the org:
+
+```bash
+sf agent test create --spec specs/<test_prefix>_ac_<tier>.yaml \
+  --api-name <test_prefix>_ac_<tier> --target-org <sf_alias> --force-overwrite --json
+```
+
+If creation fails (for example an unknown topic name), report the error, keep
+the spec file, and continue with the other tiers.
 
 ---
 
@@ -206,21 +239,21 @@ Write to `qa-digests/<agent-name>/ac-test-build-YYYY-MM-DD.md`:
 ## Summary
 - Stories processed: N
 - ACs parsed: N (N positive, N negative)
-- Test Sets created: N
+- Tests created/updated: N (names)
 - Utterances pushed: N (T1: N, T2: N, T3: N)
 
 ## Traceability Matrix
 | Story | AC | Type | Topic | Tier | Utterances |
 |---|---|---|---|---|---|
-| ACC-1234 | AC-1 | Positive | escalation | T1/T2 | 5 |
-| ACC-1234 | AC-4 | Negative | escalation | T3 | 2 |
+| JIRA-1234 | AC-1 | Positive | escalation | T1/T2 | 5 |
+| JIRA-1234 | AC-4 | Negative | escalation | T3 | 2 |
 
 ## ACs Flagged for Review
 (ACs where topic mapping was unclear — review and reassign manually)
 
 ## Next Step
 Run `Use the qa-test-agent for the <agent-name>` to execute 
-all Test Sets including AC-generated cases.
+all tests, including the AC-generated ones.
 ```
 
 ---
@@ -231,9 +264,10 @@ Before finishing:
 1. Report file was written — re-read to confirm
 2. Every utterance has a JIRA story reference
 3. Negative ACs generated T3 utterances, not T1
-4. All Test Sets used `SubjectType: "AGENT"`
-5. Test Set names include `_ac_` to distinguish from metadata-generated sets
-6. No utterances were generated for topic_selector or system topics
+4. Every spec used `subjectType: AGENT` and the registry's `sf_agent_api_name`
+5. Test names include `_ac_` to distinguish them from metadata-generated tests
+6. Existing cases were kept when a test was updated
+7. No utterances were generated for topic_selector or system topics
 
 ---
 
@@ -253,5 +287,6 @@ Return a 3-line summary:
 - ❌ Invent AC content — every utterance must be grounded in the actual AC text
 - ❌ Generate T1/T2 utterances from Negative ACs — those always produce T3
 - ❌ Skip the traceability report — it is what makes this approach valuable
-- ❌ Use SubjectType other than "AGENT"
-- ❌ Hardcode credentials — always use sf org display to get auth tokens
+- ❌ Use a subjectType other than `AGENT`
+- ❌ Overwrite an existing test without first keeping its existing cases (Step 6a)
+- ❌ Handle access tokens or call the API directly — use the `sf agent test` commands
