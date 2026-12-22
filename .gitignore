@@ -9,6 +9,11 @@ qa-digests/
 # Agent registry (contains org-specific config)
 .claude/agents-registry.yml
 
+# JIRA exports (may contain client data) — keep only the README
+jira-exports/*
+!jira-exports/README.md
+!jira-exports/.gitkeep
+
 # Salesforce metadata (if copying from project)
 force-app/
 

@@ -5,7 +5,7 @@
 ### Step 1: Initialize Git Repository
 
 ```bash
-cd /Users/mkuchimanchi/Documents/agentforce-qa-framework
+cd agentforce-qa-framework
 git init
 git add .
 git commit -m "Initial commit: Agentforce QA Test Automation Framework"
@@ -64,7 +64,7 @@ In your repository main page:
    cd agentforce-qa-framework
    ```
 
-2. **Copy to your Salesforce project**
+2. **Copy to your Salesforce DX project** (a folder with `sfdx-project.json` — create one with `sf project generate --name my-project` if needed)
    ```bash
    # Copy framework files to your project
    cp -r .claude /path/to/your/salesforce/project/
@@ -79,7 +79,7 @@ In your repository main page:
    cp .claude/agents-registry.yml.example .claude/agents-registry.yml
    ```
 
-4. **Edit the registry**
+4. **Edit the registry** — set `sf_alias`, `sf_agent_api_name`, `sf_agent_version`, `test_prefix`, `bundle_metadata_path` and `topics`
    ```bash
    # Edit with your preferred editor
    nano .claude/agents-registry.yml
@@ -91,8 +91,16 @@ In your repository main page:
      --metadata "GenAiPlannerBundle:Your_Agent_Bundle_Name" \
      --target-org your-org-alias
    ```
+   Not sure of the bundle name? `sf org list metadata --metadata-type GenAiPlannerBundle --target-org your-org-alias`
+   (Agent Script agents also get a `GenAiPlannerBundle` when published — retrieve that one.)
 
-6. **Run your first test**
+6. **Create the tests** (once per agent, from your project folder)
+   ```bash
+   claude -p "Use the test-set-builder for your-agent-name"
+   sf agent test list --target-org your-org-alias   # should show <test_prefix>_canonical, _paraphrased, _edge
+   ```
+
+7. **Run your first test**
    ```bash
    claude -p "Use the qa-test-agent for your-agent-name"
    ```
@@ -115,6 +123,12 @@ sf org login web --alias your-org-alias
 # Verify authentication
 sf org list
 ```
+
+### "Test definition '<name>' not found"
+`sf agent test run --api-name` needs a test name, not the agent name. Run `sf agent test list --target-org your-org-alias`; if no tests start with your `test_prefix`, run the test-set-builder first.
+
+### "This command is required to run from within an SFDX project"
+Run Claude Code (and `sf` commands) from your Salesforce DX project folder, not from the cloned framework folder.
 
 ### "Agent not in registry"
 - Check `.claude/agents-registry.yml` exists

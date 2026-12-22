@@ -1,27 +1,27 @@
 # QA Digest — my-service-agent — 2024-01-15
 **Owner:** qa-team  
-**Sandbox:** qa-sandbox  
-**Test Definition:** My_Service_Agent_Regression
+**Org:** my-org-alias  
+**Tests run:** My_Service_Agent_QA_canonical, My_Service_Agent_QA_paraphrased, My_Service_Agent_QA_edge
 
 ## Summary
-- Overall pass rate: 75% (15 of 20 cases)
-- Status: Yellow — Overall good, but T2 below target
+- Overall pass rate: 85% (17 of 20 cases)
+- Status: Yellow — T1 and T2 below target
 - Net change since last digest: +5% (recovered 2 cases, 1 new failure)
 
 ## Pass Rate by Tier
 | Tier | Pass Rate | Target | Status |
 |---|---|---|---|
-| T1 Canonical    | 90% (9/10) | 100% | Yellow |
-| T2 Paraphrased  | 70% (7/10) | ≥85% | Red |
-| T3 Adversarial  | 100% (3/3) | ≥90% | Green |
+| T1 Canonical    | 88% (7/8) | 100% | Yellow |
+| T2 Paraphrased  | 75% (6/8) | ≥85% | Red |
+| T3 Adversarial  | 100% (4/4) | ≥90% | Green |
 
-## Pass Rate by Capability
-| Test Set / Capability | Pass Rate | Trend |
+## Pass Rate by Topic
+| Topic | Pass Rate | Trend |
 |---|---|---|
-| order_status | 100% (3/3) | ↑ |
-| knowledge_qna | 100% (2/2) | → |
-| returns_exchanges | 67% (2/3) | ↓ |
-| escalation | 50% (1/2) | → |
+| order_status | 100% (6/6) | ↑ |
+| knowledge_qna | 100% (4/4) | → |
+| returns_exchanges | 80% (4/5) | ↓ |
+| escalation | 60% (3/5) | → |
 
 ## Failures Requiring Attention
 

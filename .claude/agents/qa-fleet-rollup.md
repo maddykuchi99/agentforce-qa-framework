@@ -86,7 +86,7 @@ Use this structure:
 
 ## Step 6 — Notify (Optional)
 
-If the registry defines `defaults.fleet_notification` (a Slack channel or email for QA leadership), post the Fleet Summary section and a link to the rollup file. Otherwise, skip silently.
+If `defaults.fleet_notification` is set to a channel (not `none`) and a Slack connector is available in this Claude Code session, post the Fleet Summary section and the rollup file path to that channel. If it is `none`, or no Slack connector is available, skip this step and mention that in your output.
 
 ## Step 7 — Self-Check
 
